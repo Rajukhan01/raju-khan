@@ -1,0 +1,190 @@
+name: Raju Khan APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check game file
+        run: |
+          if [ ! -f index.html ]; then
+            echo "index.html ফাইলটা আগে আপলোড করুন"; exit 1
+          fi
+
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/rajukhan/game app/src/main/assets app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/mipmap
+          cp index.html app/src/main/assets/index.html
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "RajuKhan"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=true
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.rajukhan.game'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.rajukhan.game"
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName "0.1-demo"
+              }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
+                  android:hardwareAccelerated="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+                      android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/rajukhan/game/MainActivity.java <<'EOF'
+          package com.rajukhan.game;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowManager;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  requestWindowFeature(Window.FEATURE_NO_TITLE);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                  if (Build.VERSION.SDK_INT >= 28) {
+                      getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                  }
+                  web = new WebView(this);
+                  web.setBackgroundColor(Color.rgb(143, 211, 255));
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setAllowFileAccess(true);
+                  web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                  web.setWebViewClient(new WebViewClient());
+                  setContentView(web);
+                  hideUi();
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+
+              private void hideUi() {
+                  web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                      | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+              }
+
+              @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideUi(); }
+              @Override protected void onPause() { super.onPause(); web.onPause(); web.pauseTimers(); }
+              @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); }
+
+              @Override public void onBackPressed() {
+                  web.evaluateJavascript("(function(){var h=document.getElementById('hud');if(h&&h.classList.contains('show')){document.getElementById('pauseBtn').click();return 1}return 0})()",
+                      new ValueCallback<String>() {
+                          @Override public void onReceiveValue(String v) { if ("0".equals(v)) MainActivity.super.onBackPressed(); }
+                      });
+              }
+
+              @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+          }
+          EOF
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources><string name="app_name">রাজু খান</string></resources>
+          EOF
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources><color name="ic_bg">#0F7A3D</color></resources>
+          EOF
+          cat > app/src/main/res/drawable/ic_fg.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#F42A41" android:pathData="M54,54m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0"/>
+              <path android:fillColor="#1F3A8A" android:pathData="M54,30c-13,0 -21,9 -21,22c0,14 9,26 21,26s21,-12 21,-26c0,-13 -8,-22 -21,-22z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M38,50c4,-2 10,-1 13,3c-3,4 -9,5 -13,2c-1,-2 -1,-3 0,-5z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M70,50c-4,-2 -10,-1 -13,3c3,4 9,5 13,2c1,-2 1,-3 0,-5z"/>
+              <path android:fillColor="#F59E0B" android:pathData="M52,30h4v14h-4z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+          </adaptive-icon>
+          EOF
+          cat > app/src/main/res/mipmap/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/ic_bg"/>
+              <item android:drawable="@drawable/ic_fg"/>
+          </layer-list>
+          EOF
+          find app -type f
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: |
+          gradle assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk RajuKhan.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RajuKhan-apk
+          path: RajuKhan.apk
+
+      - name: Publish download link (Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: রাজু খান APK (বিল্ড ${{ github.run_number }})
+          body: নিচের RajuKhan.apk ফাইলে চাপ দিয়ে ফোনে ডাউনলোড করুন, তারপর ইনস্টল করুন।
+          files: RajuKhan.apk
